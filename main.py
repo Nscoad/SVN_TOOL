@@ -34,7 +34,7 @@ class SVNTool:
         print(f"已设置自动拉取时间: {time_str}")
     
     def set_unity_args(self,unity_args):
-        "设置命令行参数"
+        """设置命令行参数"""
         self.unity_args = unity_args
         print(f"已设置命令行参数{unity_args}")
 
