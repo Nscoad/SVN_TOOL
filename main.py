@@ -100,7 +100,7 @@ class SVNTool:
             command += f' -logFile "{self.unity_log_path}"'
             print(f"执行命令{command}")
                 
-            result = subprocess.run(command,shell=True,capture_output=True, text=True)
+            result = subprocess.run(command,shell=True,text=True)
 
             log_result = self.analyze_unity_log(result)
 
