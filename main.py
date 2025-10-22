@@ -131,9 +131,9 @@ class SVNTool:
                 with open(self.unity_log_path, 'r', encoding='utf-8') as f:
                     log_data = f.read()
                     
-                lines = log_data.split('\n')
+                lines = log_data.split(' ')
                 error_lines = []
-                for i, line in range(len(lines)):
+                for i in range(len(lines)):
                     line = lines[i]
                     line_lower = line.lower()
                     for i in error_list:
