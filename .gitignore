@@ -5,6 +5,7 @@ build/
 dist/
 wheels/
 *.egg-info
+svn_auto_pull
 
 # Virtual environments
 .venv
