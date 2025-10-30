@@ -4,7 +4,6 @@ import pystray
 from PIL import Image, ImageDraw,ImageTk
 import threading
 import svn_tool
-
 import datetime
 
 class SVNToolGUI:
@@ -14,7 +13,6 @@ class SVNToolGUI:
         self.root.geometry("600x600")
         self.tool = svn_tool.SVNTool()   
         self.tool.set_log_callback(self.log_message)
-        self.time = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         # 设置关闭按钮行为为最小化到系统托盘
         self.root.protocol("WM_DELETE_WINDOW", self.minimize_to_tray)
         # 存储路径变量
@@ -95,15 +93,21 @@ class SVNToolGUI:
         browse_btn = ttk.Button(frame, text="浏览", command=command)
         browse_btn.pack(side=tk.RIGHT)
     
+
+
     def create_operation_buttons(self, parent):
         """创建操作按钮"""
         button_frame = ttk.Frame(parent)
         button_frame.pack(fill=tk.X)
         
+        # 第一行：主要操作按钮
+        top_button_frame = ttk.Frame(button_frame)
+        top_button_frame.pack(fill=tk.X, pady=2)
+        
         # 手动拉取按钮
         manual_pull_btn = ttk.Button(
-            button_frame, 
-            text="手动拉取", 
+            top_button_frame, 
+            text="立即拉取", 
             command=self.tool.update_svn,
             width=12
         )
@@ -111,7 +115,7 @@ class SVNToolGUI:
         
         # 自动拉取按钮
         auto_pull_btn = ttk.Button(
-            button_frame, 
+            top_button_frame, 
             text="自动拉取", 
             command=self.tool.start_auto_pull,
             width=12
@@ -120,14 +124,15 @@ class SVNToolGUI:
         
         # 停止拉取按钮
         stop_pull_btn = ttk.Button(
-            button_frame, 
+            top_button_frame, 
             text="停止拉取", 
             command=self.tool.stop_auto_pull,
             width=12
         )
         stop_pull_btn.pack(side=tk.LEFT, padx=5)
-         # 右侧时间设置区域
-        right_time_frame = ttk.Frame(button_frame)
+        
+        # 右侧时间设置区域
+        right_time_frame = ttk.Frame(top_button_frame)
         right_time_frame.pack(side=tk.RIGHT)
         
         # 时间选择标签
@@ -152,6 +157,28 @@ class SVNToolGUI:
             width=8
         )
         set_time_btn.pack(side=tk.LEFT)
+        
+        # 第二行：设置按钮
+        bottom_button_frame = ttk.Frame(button_frame)
+        bottom_button_frame.pack(fill=tk.X, pady=2)
+        
+        # 保存设置按钮
+        save_setting_btn = ttk.Button(
+            bottom_button_frame,
+            text="保存设置",
+            command=self.tool.save_setting,
+            width=12
+        )
+        save_setting_btn.pack(side=tk.LEFT, padx=5)
+
+        # 读取设置按钮
+        read_setting_btn = ttk.Button(
+            bottom_button_frame,
+            text="读取设置",  
+            command=self.select_save_file,
+            width=12
+        )
+        read_setting_btn.pack(side=tk.LEFT, padx=5)
     def generate_time_options(self):
         """生成时间选项列表"""
         times = []
@@ -196,9 +223,15 @@ class SVNToolGUI:
             self.log_path.set(file_path)
             self.tool.set_unity_log_path(file_path)
             self.log_message(f"已设置日志文件路径: {file_path}")
-    
-    
-    
+    def select_save_file(self):
+        """选择保存文件"""
+        file_path = filedialog.askopenfilename(
+            title="选择数据保存文件"
+        )
+        if file_path:
+            data =self.tool.read_setting(file_path)
+            self.update_gui_data(data)
+            
     def create_tray_icon(self):
         """创建系统托盘图标"""
         try:
@@ -246,9 +279,28 @@ class SVNToolGUI:
     
     def log_message(self, message):
         """添加日志消息"""
-        self.status_text.insert(tk.END, f"[{self.time}]{message}\n")
+        now_time = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        self.status_text.insert(tk.END, f"[{now_time}]{message}\n")
         self.status_text.see(tk.END)
         self.root.update_idletasks()
+    def update_gui_data(self, data):
+        """根据数据更新GUI界面"""
+        if data:
+            # 更新界面变量
+            self.svn_path.set(data.get("local_path", ""))
+            self.unity_path.set(data.get("unity_exe_path", ""))
+            self.unity_args.set(data.get("unity_args", ""))
+            self.log_path.set(data.get("unity_log_path", ""))
+            self.auto_pull_time.set(data.get("auto_pull_time", ""))
+            
+            # 更新工具对象
+            self.tool.set_local_path(data.get("local_path", ""))
+            self.tool.set_unity_exe_path(data.get("unity_exe_path", ""))
+            self.tool.set_unity_args(data.get("unity_args", ""))
+            self.tool.set_unity_log_path(data.get("unity_log_path", ""))
+            self.tool.set_auto_pull_time(data.get("auto_pull_time", ""))
+            
+            self.log_message("界面数据已更新")
     
     def run(self):
         """运行应用程序"""

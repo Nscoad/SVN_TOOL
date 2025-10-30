@@ -4,9 +4,12 @@ import schedule
 import time
 import threading
 import subprocess
+import json
 
 class SVNTool:
+
     def __init__(self,local_path='', unity_exe_path='',unity_log_path=''):
+        
         self.svn_client = pysvn.Client()
         self.local_path = local_path #本地目录路径
         self.unity_exe_path = unity_exe_path #unity路径
@@ -17,7 +20,8 @@ class SVNTool:
         self.status = "等待中"  # 运行状态
         self.auto_pull_thread = None  # 自动拉取线程
         self.log_callback = None #状态回调函数
-    
+        
+
     def set_log_callback(self,callback):
         self.log_callback = callback
     
@@ -68,6 +72,7 @@ class SVNTool:
                 self.svn_client.update(self.local_path)
                 self.status = "SVN更新成功"
                 self.log_message(f"{self.status}")
+                self.start_unity()
                 return True
             else:
                 self.log_message("没有找到本地文件夹")
@@ -209,4 +214,42 @@ class SVNTool:
             self.auto_pull_thread.join()
             self.log_message("自动拉取线程已停止")
     
-   
+    def save_setting(self):
+        try:
+            if not os.path.exists("SaveData"):
+                os.makedirs("SaveData")
+            name = os.path.basename(self.local_path)
+            data={
+                    "local_path": self.local_path, 
+                    "unity_exe_path": self.unity_exe_path,
+                    "unity_args": self.unity_args,
+                    "unity_log_path": self.unity_log_path,
+                    "auto_pull_time": self.auto_pull_time 
+                }
+            file_path = os.path.join("SaveData", f"{name}.json")
+            with open(file_path, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=4)
+            self.status = "已保存"
+            self.log_message(f"{self.status}")
+            return True
+        except Exception as e:
+                self.log_message(f"保存失败: {e}")
+
+    def read_setting(self, file):
+        try:
+            with open(file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            
+            self.local_path = data.get("local_path", "")
+            self.unity_exe_path = data.get("unity_exe_path", "")
+            self.unity_args = data.get("unity_args", "")
+            self.unity_log_path = data.get("unity_log_path", "")
+            self.auto_pull_time = data.get("auto_pull_time", "")
+            
+            self.log_message(f"设置读取成功: {file}")
+            return data  
+            
+        except Exception as e:
+            self.log_message(f"读取设置失败: {e}")
+            return None
