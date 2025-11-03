@@ -14,7 +14,7 @@ class SVNToolGUI:
         self.tool = svn_tool.SVNTool()   
         self.tool.set_log_callback(self.log_message)
         # 设置关闭按钮行为为最小化到系统托盘
-        # self.root.protocol("WM_DELETE_WINDOW", self.minimize_to_tray)
+        self.root.protocol("WM_DELETE_WINDOW", self.minimize_to_tray)
         # 存储路径变量
         self.svn_path = tk.StringVar()
         self.unity_path = tk.StringVar()
@@ -348,7 +348,7 @@ class SVNToolGUI:
             self.auto_pull_time.set(data.get("auto_pull_time", ""))
 
     def save_project(self):
-       
+        
         self.tool.set_local_path(self.svn_path.get())
         self.tool.set_unity_exe_path(self.unity_path.get())
         self.tool.set_unity_args(self.unity_args.get())
@@ -378,6 +378,7 @@ class SVNToolGUI:
         self.update_gui_data()
         
     def delete_project(self):
+        """删除项目"""
         self.tool.delete_project()
         self.current_project.set(self.tool.current_project)
         self.update_project_combo()

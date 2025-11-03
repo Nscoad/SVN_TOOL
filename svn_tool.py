@@ -217,6 +217,7 @@ class SVNTool:
             self.log_message("自动拉取线程已停止")
     
     def save_project_list(self):
+        """保存项目列表"""
         try:
             if not os.path.exists("SaveData"):
                     os.makedirs("SaveData")
@@ -228,6 +229,7 @@ class SVNTool:
             self.log_message(f"{e}")
             return False
     def load_project_list(self):
+        """读取项目列表"""
         try:
             if not os.path.exists("SaveData"):
                     os.makedirs("SaveData")
@@ -246,6 +248,7 @@ class SVNTool:
             return False
     
     def create_project(self,name):
+        """创建项目"""
         if name in self.project:
             return False 
         self.project[name] = {
@@ -269,6 +272,7 @@ class SVNTool:
         return list(self.project.keys())
     
     def load_current_project(self):
+        """加载当前项目数据"""
         if self.project: 
             data = self.project[self.current_project]
             self.local_path = data.get("local_path", "")
@@ -279,6 +283,7 @@ class SVNTool:
             return data
 
     def save_current_project(self):
+        """保存当前项目数据"""
         data = self.project[self.current_project]
         data["local_path"] = self.local_path
         data["unity_exe_path"] = self.unity_exe_path
@@ -290,6 +295,7 @@ class SVNTool:
         self.log_message("数据已保存")
 
     def switch_project(self,name):
+        """切换项目"""
         if self.current_project != name:
             self.save_current_project()
         self.current_project = name
