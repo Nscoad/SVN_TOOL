@@ -23,7 +23,7 @@ class SVNTool:
         
         self.project = {} #项目列表
         self.current_project = "" #当前列表
-
+        
         self.load_project_list()
 
     def set_log_callback(self,callback):
@@ -269,13 +269,14 @@ class SVNTool:
         return list(self.project.keys())
     
     def load_current_project(self):
-        data = self.project[self.current_project]
-        self.local_path = data.get("local_path", "")
-        self.unity_exe_path = data.get("unity_exe_path", "")
-        self.unity_args = data.get("unity_args", "")
-        self.unity_log_path = data.get("unity_log_path", "")
-        self.auto_pull_time = data.get("auto_pull_time", "")
-        return data
+        if self.project: 
+            data = self.project[self.current_project]
+            self.local_path = data.get("local_path", "")
+            self.unity_exe_path = data.get("unity_exe_path", "")
+            self.unity_args = data.get("unity_args", "")
+            self.unity_log_path = data.get("unity_log_path", "")
+            self.auto_pull_time = data.get("auto_pull_time", "")
+            return data
 
     def save_current_project(self):
         data = self.project[self.current_project]
