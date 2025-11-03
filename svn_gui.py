@@ -12,7 +12,7 @@ class SVNToolGUI:
         self.root.title("SVN工具")
         self.root.geometry("600x600")
         self.tool = svn_tool.SVNTool()   
-        self.tool.set_Log_Callback(self.log_message)
+        self.tool.set_log_callback(self.log_message)
         # 设置关闭按钮行为为最小化到系统托盘
         # self.root.protocol("WM_DELETE_WINDOW", self.minimize_to_tray)
         # 存储路径变量
@@ -21,7 +21,7 @@ class SVNToolGUI:
         self.log_path = tk.StringVar()
         self.unity_args = tk.StringVar()
         self.auto_pull_time = tk.StringVar()
-        self.select_project = tk.StringVar()
+        self.current_project = tk.StringVar()
         # 图标
         image = Image.open("images/tupian.jpg")
         photo = ImageTk.PhotoImage(image)
@@ -32,6 +32,8 @@ class SVNToolGUI:
         # 创建界面
         self.create_widgets()
         
+        #项目列表
+        self.update_project_combo()
     def create_widgets(self):
         """创建界面组件"""
         main_frame = ttk.Frame(self.root, padding="10")
@@ -40,13 +42,12 @@ class SVNToolGUI:
         # 标题
         title_label = ttk.Label(main_frame, text="SVN工具", font=16)
         title_label.pack(pady=10)
-
-        #项目选择
-        project_frame = ttk.LabelFrame(main_frame,text="项目选择",padding = "10")
-        project_frame.pack(fill=tk.X,pady=5)
-
-        self.create_project_buttons(project_frame)
         
+        # 项目选择
+        project_frame = ttk.LabelFrame(main_frame, text="项目选择", padding="10")
+        project_frame.pack(fill=tk.X, pady=5)
+
+        self.create_project_selector(project_frame)
         # SVN目录选择
         svn_frame = ttk.LabelFrame(main_frame, text="SVN目录设置", padding="10")
         svn_frame.pack(fill=tk.X, pady=5)
@@ -98,6 +99,8 @@ class SVNToolGUI:
         
         browse_btn = ttk.Button(frame, text="浏览", command=command)
         browse_btn.pack(side=tk.RIGHT)
+    
+
 
     def create_operation_buttons(self, parent):
         """创建操作按钮"""
@@ -144,14 +147,14 @@ class SVNToolGUI:
         time_label.pack(side=tk.LEFT, padx=(10, 5))
         
         # 时间选择下拉框
-        time_combo = ttk.Combobox(
+        project_combo = ttk.Combobox(
             right_time_frame, 
             textvariable=self.auto_pull_time,
-            values=self.time_options(),
+            values=self.generate_time_options(),
             width=8,
             state="readonly"
         )
-        time_combo.pack(side=tk.LEFT, padx=(0, 5)) 
+        project_combo.pack(side=tk.LEFT, padx=(0, 5)) 
         
         # 设置时间按钮
         set_time_btn = ttk.Button(
@@ -170,55 +173,51 @@ class SVNToolGUI:
         save_setting_btn = ttk.Button(
             bottom_button_frame,
             text="保存设置",
-            command=self.tool.save_select_project_setting,
+            command=self.save_project,
             width=12
         )
         save_setting_btn.pack(side=tk.LEFT, padx=5)
 
-        # 读取设置按钮
-        read_setting_btn = ttk.Button(
-            bottom_button_frame,
-            text="读取设置",  
-            command=self.select_save_file,
-            width=12
-        )
-        read_setting_btn.pack(side=tk.LEFT, padx=5)
-    
-    def create_project_buttons(self,parent):
-        """创建项目选择"""
+       
+   
+    def create_project_selector(self,parent):
         frame = ttk.Frame(parent)
-        frame.pack(fill=tk.X,pady = 2)
+        frame.pack(fill=tk.X,padx=5)
 
-        label = ttk.Label(frame,text="当前项目",width=15)
-        label.pack(side=tk.LEFT,padx=(0, 10))
-
-        project_combo = ttk.Combobox(
+        label = ttk.Label(frame,text="项目选择",width=15)
+        label.pack(side=tk.LEFT)
+        
+        #项目选择器
+        self.project_combo = ttk.Combobox(
             frame, 
-            textvariable=self.select_project,
-            values=self.time_options(),
+            textvariable=self.current_project,
             width=8,
             state="readonly"
         )
-        project_combo.pack(side=tk.LEFT,padx=5)
+        self.project_combo.pack(side=tk.LEFT, padx=(0, 5)) 
+        self.project_combo.bind('<<ComboboxSelected>>', self.on_project_selected)
+        
+        # 创建新项目按钮
+        new_project_button = ttk.Button(
+            frame,
+            text="新建项目",
+            command=self.create_project_name,
+            width=12
+        )
+        new_project_button.pack(side=tk.LEFT,padx=5)
+        
+        #删除项目
+        delete_project_button = ttk.Button(
+            frame,
+            text="删除项目",
+            command=self.delete_project,
+            width=12
+        )
+        delete_project_button.pack(side=tk.LEFT,padx=5)
 
-        create_button = ttk.Button(frame,text="新建项目",command=self.create_new_project)
-        create_button.pack(side=tk.LEFT,padx=5)
+        
 
-        delete_button = ttk.Button(frame,text="删除项目",command="")
-        delete_button.pack(side=tk.LEFT,padx=5)
-
-    def create_new_project(self):
-        """创建新项目"""
-        project_name = simpledialog.askstring("新建项目", "请输入项目名称:")
-        if project_name:
-            success = self.tool.save_select_project_setting(project_name.strip())
-            if success:
-                    return 
-            else:
-                messagebox.showwarning("警告", "项目名称不能为空")
-
-
-    def time_options(self):
+    def generate_time_options(self):
         """生成时间选项列表"""
         times = []
         for hour in range(0, 24):
@@ -322,8 +321,24 @@ class SVNToolGUI:
         self.status_text.insert(tk.END, f"[{now_time}]{message}\n")
         self.status_text.see(tk.END)
         self.root.update_idletasks()
-    def update_gui_data(self, data):
+ 
+    def on_project_selected(self,event):
+        project = self.current_project.get()
+    
+        # 切换到新项目
+
+        self.save_project()
+
+        self.tool.switch_project(project)
+        
+        self.update_gui_data()
+        
+       
+        
+ 
+    def update_gui_data(self):
         """根据数据更新GUI界面"""
+        data = self.tool.load_current_project()
         if data:
             # 更新界面变量
             self.svn_path.set(data.get("local_path", ""))
@@ -331,8 +346,42 @@ class SVNToolGUI:
             self.unity_args.set(data.get("unity_args", ""))
             self.log_path.set(data.get("unity_log_path", ""))
             self.auto_pull_time.set(data.get("auto_pull_time", ""))
-            
-            self.log_message("界面数据已更新")
+
+    def save_project(self):
+       
+        self.tool.set_local_path(self.svn_path.get())
+        self.tool.set_unity_exe_path(self.unity_path.get())
+        self.tool.set_unity_args(self.unity_args.get())
+        self.tool.set_unity_log_path(self.log_path.get())
+        self.tool.set_auto_pull_time(self.auto_pull_time.get())
+        
+        self.tool.save_current_project()
+    
+    def create_project_name(self):
+        """创建新项目"""
+        project_name = simpledialog.askstring("新建项目","请输入项目名称：")
+        if project_name:
+            succed = self.tool.create_project(str(project_name.strip()))
+            if succed:
+                self.update_project_combo()
+            else:
+                messagebox.showwarning("警告","列表已存在该项目")
+        else:
+            messagebox.showwarning("警告","项目不能为空")
+  
+    def update_project_combo(self):
+        """更新项目下拉框"""
+        projects = self.tool.get_project_list_name()
+        self.project_combo['values'] = projects
+        
+        self.current_project.set(self.tool.current_project)
+        self.update_gui_data()
+        
+    def delete_project(self):
+        self.tool.delete_project()
+        self.current_project.set(self.tool.current_project)
+        self.update_project_combo()
+        self.update_gui_data()
     
     def run(self):
         """运行应用程序"""
