@@ -17,6 +17,7 @@ class SVNToolGUI:
         self.root.protocol("WM_DELETE_WINDOW", self.minimize_to_tray)
         # 存储路径变量
         self.svn_path = tk.StringVar()
+        self.project_path = tk.StringVar()
         self.unity_path = tk.StringVar()
         self.log_path = tk.StringVar()
         self.unity_args = tk.StringVar()
@@ -53,7 +54,7 @@ class SVNToolGUI:
         svn_frame.pack(fill=tk.X, pady=5)
         
         self.create_directory_selector(svn_frame, "SVN工作目录:", self.svn_path, self.select_svn_path)
-        
+        self.create_directory_selector(svn_frame, "项目工程路径:", self.project_path, self.select_project_path)
         # Unity目录选择
         unity_frame = ttk.LabelFrame(main_frame, text="Unity设置", padding="10")
         unity_frame.pack(fill=tk.X, pady=5)
@@ -240,6 +241,13 @@ class SVNToolGUI:
             self.tool.set_local_path(file_path)
             self.log_message(f"已设置SVN目录: {file_path}")
     
+    def select_project_path(self):
+        """选择SVN目录"""
+        file_path = filedialog.askdirectory(title="选择项目工程目录")
+        if file_path:
+            self.project_path.set(file_path)
+            self.tool.set_local_path(file_path)
+            self.log_message(f"已设置项目工程目录: {file_path}")
     def select_unity_exe(self):
         """选择Unity执行文件"""
         file_path = filedialog.askopenfilename(
@@ -342,6 +350,7 @@ class SVNToolGUI:
         if data:
             # 更新界面变量
             self.svn_path.set(data.get("local_path", ""))
+            self.project_path.set(data.get("project_path", ""))
             self.unity_path.set(data.get("unity_exe_path", ""))
             self.unity_args.set(data.get("unity_args", ""))
             self.log_path.set(data.get("unity_log_path", ""))
@@ -350,6 +359,7 @@ class SVNToolGUI:
     def save_project(self):
         
         self.tool.set_local_path(self.svn_path.get())
+        self.tool.set_project_path(self.project_path.get())
         self.tool.set_unity_exe_path(self.unity_path.get())
         self.tool.set_unity_args(self.unity_args.get())
         self.tool.set_unity_log_path(self.log_path.get())

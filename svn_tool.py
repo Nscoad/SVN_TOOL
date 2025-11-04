@@ -1,4 +1,4 @@
-import pysvn
+
 import os
 import schedule
 import time
@@ -8,16 +8,16 @@ import json
 
 class SVNTool:
 
-    def __init__(self,local_path='', unity_exe_path='',unity_log_path=''):
+    def __init__(self,local_path='',project_path='', unity_exe_path='',unity_log_path=''):
         
-        self.svn_client = pysvn.Client()
-        self.local_path = local_path #本地目录路径
+        self.local_path = local_path #拉取目录路径
+        self.project_path = project_path #项目工程路径
         self.unity_exe_path = unity_exe_path #unity路径
         self.unity_args = "" #添加命令行参数
         self.unity_log_path = unity_log_path #设置unity日志路径
         self.auto_pulling = False #自动拉取开关
         self.auto_pull_time = ""  # 默认自动拉取时间
-        self.status = "等待中"  # 运行状态
+       
         self.auto_pull_thread = None  # 自动拉取线程
         self.log_callback = None #状态回调函数
         
@@ -38,10 +38,13 @@ class SVNTool:
             print(message)
    
     def set_local_path(self, local_path):
-        """设置本地路径"""
+        """设置拉取路径"""
         self.local_path = local_path
        
-    
+    def set_project_path(self, project_path):
+        """设置项目工程路径"""
+        self.project_path = project_path
+
     def set_unity_exe_path(self, unity_exe_path):
         """设置Unity启动脚本路径"""
         self.unity_exe_path = unity_exe_path
@@ -73,11 +76,19 @@ class SVNTool:
                 self.log_message("找到本地文件夹,正在更新SVN到本地")
                 self.status = "正在更新SVN代码"
                 self.log_message(f"{self.status}")
-                self.svn_client.update(self.local_path)
-                self.status = "SVN更新成功"
-                self.log_message(f"{self.status}")
-                self.start_unity()
-                return True
+                
+                result = subprocess.run(['svn', 'update', self.local_path], 
+                                      capture_output=True, text=True)
+                
+                if result.returncode == 0:
+                    self.status = "SVN更新成功"
+                    self.log_message(f"{self.status}")
+                    self.start_unity()
+                    return True
+                else:
+                    self.status = f"SVN更新失败: {result.stderr}"
+                    self.log_message(f"{self.status}")
+                    return False
             else:
                 self.log_message("没有找到本地文件夹")
                 return False
@@ -90,22 +101,33 @@ class SVNTool:
         """清理SVN"""
         try:
             self.log_message(f"正在清理: {self.local_path}")
-            self.svn_client.cleanup(self.local_path)
-            self.log_message("清理成功")
-            return True
+            
+           
+            result = subprocess.run(['svn', 'cleanup', self.local_path], 
+                                  capture_output=True, text=True)
+            
+            if result.returncode == 0:
+                self.log_message("清理成功")
+                return True
+            else:
+                self.log_message(f"清理失败: {result.stderr}")
+                return False
+        except subprocess.TimeoutExpired:
+            self.log_message("清理超时")
+            return False
         except Exception as e:
             self.log_message(f"清理失败: {e}")
             return False  
     
     def start_unity(self):
         """用exe脚本启动unity编辑器"""
-        self.status = "正在启动Unity编辑器"
-        self.log_message(f"{self.status}")
+         
+        self.log_message("正在启动Unity编辑器")
         try:
             self.log_message("正在启动unity编辑器")
             if not self.unity_exe_path:
-                self.status = "启动失败: 未设置Unity启动脚本路径"
-                self.log_message(f"{self.status}")
+                 
+                self.log_message("启动失败: 未设置Unity启动脚本路径")
                 return False
             
             #构建命令行
@@ -126,16 +148,13 @@ class SVNTool:
             log_result = self.analyze_unity_log(result)
 
             if log_result:
-                self.status = "Unity启动成功"
-                self.log_message(f"{self.status}")
+                self.log_message( "Unity启动成功")
                 return True
             else:
-                self.status = "Unity启动失败"
-                self.log_message(f"{self.status}")
+                self.log_message( "Unity启动失败")
                 return False
         except Exception as e:
-            self.status = f"启动失败: {e}"
-            self.log_message(f"{self.status}")
+            self.log_message(f"启动失败: {e}")
             return False
     
     def analyze_unity_log(self,log_result):
@@ -193,8 +212,8 @@ class SVNTool:
             self.log_message("未设置时间")
             return
         self.auto_pulling = True
-        self.status = "自动拉取已开启"
-        self.log_message(f"{self.status}")
+        
+        self.log_message( "自动拉取已开启")
         
         
         self.auto_pull_thread = threading.Thread(target=self.auto_pull, daemon=True).start()
@@ -207,8 +226,8 @@ class SVNTool:
             return
             
         self.auto_pulling = False
-        self.status = "自动拉取已关闭"
-        self.log_message(f"{self.status}")
+        
+        self.log_message( "自动拉取已关闭")
         
         schedule.clear()
 
@@ -254,6 +273,7 @@ class SVNTool:
         self.project[name] = {
             
             "local_path":"",
+            "project_path":"",
             "unity_exe_path":"", 
             "unity_args": "",
             "unity_log_path":"", 
@@ -276,6 +296,7 @@ class SVNTool:
         if self.project: 
             data = self.project[self.current_project]
             self.local_path = data.get("local_path", "")
+            self.project_path = data.get("project_path", "")
             self.unity_exe_path = data.get("unity_exe_path", "")
             self.unity_args = data.get("unity_args", "")
             self.unity_log_path = data.get("unity_log_path", "")
@@ -286,6 +307,7 @@ class SVNTool:
         """保存当前项目数据"""
         data = self.project[self.current_project]
         data["local_path"] = self.local_path
+        data["project_path"] = self.project_path
         data["unity_exe_path"] = self.unity_exe_path
         data["unity_args"] = self.unity_args
         data["unity_log_path"] = self.unity_log_path
